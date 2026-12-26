@@ -314,10 +314,11 @@ def main():
                 filled += 1
                 log("   补字幕 %-12s %s" % (code, u.split("/")[-1]))
             time.sleep(0.2)
-        # 顺带给缺 shot 的记录补长截图
+        # 顺带给缺 shot 的记录补长截图（连续探测失败时熔断，避免外链异常拖垮整轮同步）
         shot_fixed = 0
+        shot_misses = 0
         for x in items:
-            if shot_fixed >= args.backfill:
+            if shot_fixed >= args.backfill or shot_misses >= 5:
                 break
             if (x.get("shot") or "").strip():
                 continue
@@ -328,8 +329,13 @@ def main():
             if u2:
                 x["shot"] = u2
                 shot_fixed += 1
+                shot_misses = 0
                 log("   补长截图 %-12s" % code2)
+            else:
+                shot_misses += 1
             time.sleep(0.1)
+        if shot_misses >= 5:
+            log("长截图探测连续失败 %d 次，提前结束补录" % shot_misses)
         log("补长截图:", shot_fixed)
 
         try:
