@@ -356,7 +356,11 @@ def main():
 
     data["items"] = added + items
     data["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
-    n = data.setdefault("nyaa", {})
+    # 兼容历史数据里 "nyaa": null 的情况（setdefault 对已存在的 null 无效）
+    n = data.get("nyaa")
+    if not isinstance(n, dict):
+        n = {}
+        data["nyaa"] = n
     n["added"] = (n.get("added") or 0) + len(added)
     n["checked_at"] = int(time.time() * 1000)
     n["ok"] = True

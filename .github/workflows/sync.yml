@@ -122,3 +122,21 @@ jobs:
             sleep $((i * 3))
           done
           echo "多次重试仍无法推送"; exit 1
+
+      # 兜底 C：抓取步骤带 continue-on-error，避免真失败时仍显示全绿；
+      # 放在最后检查，保证上面的健康状态与提交步骤仍会执行。
+      - name: 检查抓取结果
+        if: always() && steps.guard.outputs.skipped != 'true'
+        run: |
+          if [ ! -f /tmp/sync.log ]; then
+            echo "::error::抓取步骤未产生日志，请检查 workflow 配置"
+            exit 1
+          fi
+          if grep -q "Traceback (most recent call last)" /tmp/sync.log; then
+            echo "::error::抓取脚本异常退出，详见「抓取 JavDB 最新作品」步骤日志"
+            exit 1
+          fi
+          if ! grep -q "SYNC_STATUS=ok" /tmp/sync.log; then
+            echo "::error::本轮未正常完成同步（缺少 SYNC_STATUS=ok），健康状态已记录熔断"
+            exit 1
+          fi
