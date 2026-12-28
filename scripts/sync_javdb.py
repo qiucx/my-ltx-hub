@@ -76,8 +76,6 @@ def proxy_wrap(u, w=360, h=500):
     if "jdbstatic.com" not in u and "javfree.me" not in u:
         return u
     q = "/api/img?w=%d&u=" % w
-    if h and w == 360:
-        q = "/api/img?w=%d&h=%d&u=" % (w, h)
     return q + urllib.parse.quote(u, safe="")
 
 
