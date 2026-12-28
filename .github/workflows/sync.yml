@@ -61,6 +61,11 @@ jobs:
           set -o pipefail
           python scripts/sync_javdb.py --max-add 20 2>&1 | tee /tmp/sync.log
 
+      - name: 回填链接并隔离待补条目
+        if: steps.guard.outputs.skipped != 'true'
+        run: |
+          python scripts/backfill_links.py 2>&1 | tee /tmp/backfill.log
+
       # 兜底 B：健康状态。脚本打 SYNC_STATUS=ok / blocked，这里据此累计失败次数并算下次熔断到期。
       - name: 更新健康状态
         if: steps.guard.outputs.skipped != 'true'
