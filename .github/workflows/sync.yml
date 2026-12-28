@@ -61,6 +61,11 @@ jobs:
           set -o pipefail
           python scripts/sync_javdb.py --max-add 20 2>&1 | tee /tmp/sync.log
 
+      - name: 拉取目录与种子补链
+        if: steps.guard.outputs.skipped != 'true'
+        run: |
+          python scripts/fetch_links.py 2>&1 | tee /tmp/fetch-links.log
+
       - name: 回填链接并隔离待补条目
         if: steps.guard.outputs.skipped != 'true'
         run: |
