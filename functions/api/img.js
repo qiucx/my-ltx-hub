@@ -38,12 +38,11 @@ export async function onRequestGet({ request }) {
   const w = url.searchParams.get('w');
   const h = url.searchParams.get('h');
 
-  // 有尺寸参数时先走图片 CDN 压缩（体积可降到 1/10），失败再直取原图
+  // 有尺寸参数时先走图片 CDN 等比压缩（fit=max 只缩放不裁剪，保留完整画面），失败再直取原图
   const tries = [];
   if (w) {
-    const q = new URLSearchParams({ w, output: 'webp', q: '80', url: target });
+    const q = new URLSearchParams({ w, output: 'webp', q: '80', fit: 'max', url: target });
     if (h) q.set('h', h);
-    if (h) q.set('fit', 'cover');
     tries.push('https://wsrv.nl/?' + q.toString());
   }
   tries.push(target);
