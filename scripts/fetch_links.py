@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""自动补全下载链接映射（零浏览器、零 Cookie、零爬虫维护）。
+"""本地补链映射合并工具（默认离线，不发起外网请求）。
 
-两层数据源：
-  1) King-ZF/ltx-catalogue 的每日全量 CSV（10145 部，links 100% 为同源 ed2k）
-     https://raw.githubusercontent.com/King-ZF/ltx-catalogue/main/data/ltx_catalogue.csv
-  2) sukebei.nyaa.si 公开 RSS：对 CSV 尚未收录的新番号按番号查询，
-     每条 RSS 自带 <nyaa:infoHash>，直接拼成 magnet（无需详情页、无需过 CF）
+GitHub Actions 的出网环境访问外部资源站会超时，因此补链数据采用
+「离线采集 -> 提交 data/ed2k-import.json -> Actions 本地回填」的方式。
+本脚本在 Actions 里默认秒级通过，仅做本地状态输出。
 
+需要手动刷新链接数据时，在能访问外网的本机运行：
+  CATALOGUE_URL=https://raw.githubusercontent.com/King-ZF/ltx-catalogue/main/data/ltx_catalogue.csv NYAA_MAX_PER_RUN=40 python scripts/fetch_links.py
+数据源说明：
+  1) King-ZF/ltx-catalogue 每日全量 CSV（10145 部，links 100% 为同源 ed2k）
+  2) sukebei.nyaa.si 公开 RSS，每条自带 <nyaa:infoHash> 可直接拼 magnet
 结果合并写入 data/ed2k-import.json，供 scripts/backfill_links.py 回填。
-手工在该文件里追加的链接会被保留，不会被覆盖。
-
-环境变量（可选）：
-  CATALOGUE_URL      CSV 地址，设为 none 可跳过 CSV
-  NYAA_MAX_PER_RUN   单次最多查询新番号数，默认 40
-  NYAA_DELAY         每次请求间隔秒数，默认 0.5
 """
 import csv
 import io
@@ -30,12 +27,9 @@ PENDING = os.path.join(ROOT, "data", "pending_items.json")
 IMPORT = os.path.join(ROOT, "data", "ed2k-import.json")
 CHECKED = os.path.join(ROOT, "data", "nyaa-checked.json")
 
-CATALOGUE_URL = os.environ.get(
-    "CATALOGUE_URL",
-    "https://raw.githubusercontent.com/King-ZF/ltx-catalogue/main/data/ltx_catalogue.csv",
-)
+CATALOGUE_URL = os.environ.get("CATALOGUE_URL", "none")
 NYAA_BASE = os.environ.get("NYAA_BASE", "https://sukebei.nyaa.si").rstrip("/")
-MAX_PER_RUN = int(os.environ.get("NYAA_MAX_PER_RUN", "40"))
+MAX_PER_RUN = int(os.environ.get("NYAA_MAX_PER_RUN", "0"))
 DELAY = float(os.environ.get("NYAA_DELAY", "0.5"))
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 TRACKERS = [
