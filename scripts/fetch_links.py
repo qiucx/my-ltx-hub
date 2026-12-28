@@ -10,7 +10,8 @@ GitHub Actions 的出网环境访问外部资源站会超时，因此补链数�
 数据源说明：
   1) King-ZF/ltx-catalogue 每日全量 CSV（10145 部，links 100% 为同源 ed2k）
   2) sukebei.nyaa.si 公开 RSS，每条自带 <nyaa:infoHash> 可直接拼 magnet
-结果合并写入 data/ed2k-import.json，供 scripts/backfill_links.py 回填。
+结果合并写入 data/ed2k-import.json，供 scripts/backfill_links.py 回填；
+ed2k 与 magnet 均可，前端原生支持两种协议。
 """
 import csv
 import io
@@ -109,6 +110,18 @@ def gib(size_text):
     return v * {"GIB": 1024, "MIB": 1, "KIB": 1 / 1024, "B": 1 / 1048576}.get(m.group(2).upper(), 0)
 
 
+def code_pattern(code):
+    """匹配种子标题里的番号，兼容 259LUXU-1366 / LUXU_1366 / LUXU 1366 等写法。"""
+    m = re.fullmatch(r"([A-Z]+)[-_\s]*(\d+)", (code or "").upper().strip())
+    if not m:
+        return re.compile(r"(?<!\w)" + re.escape(code.upper()) + r"(?!\w)", re.I)
+    prefix, num = m.group(1), m.group(2)
+    return re.compile(
+        r"(?<![\dA-Z])(?:\d{2,4})?" + re.escape(prefix) + r"[-_\s]*" + re.escape(num) + r"(?!\d)",
+        re.I,
+    )
+
+
 def score(size_text, title):
     s = 100 if "LTX" in title.upper() else 0
     s += 20 if any(k in title.upper() for k in ("MOSAIC", "1080P", "HD")) else 0
@@ -133,7 +146,7 @@ def from_nyaa(mapping, codes):
         try:
             url = f"{NYAA_BASE}/?page=rss&q={urllib.parse.quote(code)}"
             xml = fetch_text(url, timeout=15)
-            pat = re.compile(r"\b" + re.escape(code) + r"\b", re.I)
+            pat = code_pattern(code)
             hits = {}
             for block in re.findall(r"<item>([\s\S]*?)</item>", xml):
                 title = pick_tag(block, "title")
