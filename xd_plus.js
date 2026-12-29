@@ -332,11 +332,14 @@
         '<div class="row"><b>发行</b>' + esc(it.date || '-') + '</div>' +
         '<div class="row"><b>片商</b>' + esc(it.maker || '-') + '</div>' +
         '<div class="row"><b>评分</b>★ ' + num(it.score) + '（' + (it.votes || 0) + ' 人评价）</div>' +
-        '<div class="row"><b>字幕</b>' + (hasSub(it) ? '有中文字幕' : '暂无') + '</div>' +
+        '<div class="row"><b>字幕</b>' + (hasSub(it)
+          ? '<a href="' + esc(it.subtitle) + '" target="_blank" rel="noopener noreferrer" download style="color:#4ade80;text-decoration:underline">有中文字幕 · 下载 .srt</a>'
+          : '暂无') + '</div>' +
         '<div class="row"><b>状态</b>' + (it.link ? '已有下载链接' : '待补链接') + '</div>' +
         '<div class="xdp-actors-inline" id="xdp-actors"></div>' +
         '<div class="xdp-btns">' +
-        (it.link ? '<button class="xdp-btn pri" id="xdp-copy">复制 ed2k</button>' : '') +
+        (hasSub(it) ? '<a class="xdp-btn pri" href="' + esc(it.subtitle) + '" target="_blank" rel="noopener noreferrer" download>下载中文字幕 (.srt)</a>' : '') +
+        (it.link ? '<button class="xdp-btn" id="xdp-copy">复制 ' + (String(it.link).indexOf('magnet:') === 0 ? '磁力' : 'ed2k') + '</button>' : '') +
         (it.url ? '<a class="xdp-btn" href="' + esc(it.url) + '" target="_blank" rel="noopener">打开 JavDB</a>' : '') +
         '<button class="xdp-btn" id="xdp-more">更多同类</button>' +
         '</div></div></div>' +
@@ -428,7 +431,7 @@
   }
 
 
-  /* ---------- 主页面卡片接管：点封面打开详情弹窗 ---------- */
+  /* ---------- 主页面卡片接管：点封面/标题/空白处一律进入详情页 ---------- */
   function hookMainCards() {
     document.addEventListener('click', function (e) {
       var t = e.target;
@@ -437,9 +440,15 @@
       if (!card) return;
       // 面板内部不接管
       if (card.closest('#xdp-mask') || card.closest('#xdp-detail')) return;
-      // 按钮/链接/操作区不接管
-      if (t.closest('button, a, input, select, textarea, .actions')) return;
+      // 封面和标题由「放大图片 / 打开评论」改为进入详情页
+      var isEntry = !!t.closest('.cover-btn, .title-btn');
+      // 其余按钮/链接/操作区保持原行为（复制番号、演员、字幕、评论数、反馈等）
+      if (!isEntry && t.closest('button, a, input, select, textarea, .actions')) return;
       var code = card.getAttribute('data-code');
+      if (!code) {
+        var cb = card.querySelector('button.code');
+        code = cb ? (cb.textContent || '').trim().toUpperCase() : '';
+      }
       if (!code) return;
       e.preventDefault();
       e.stopPropagation();
