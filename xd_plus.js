@@ -432,6 +432,36 @@
 
 
   /* ---------- 主页面卡片接管：点封面/标题/空白处一律进入详情页 ---------- */
+  function codeFromCard(card, t) {
+    var c = card.getAttribute('data-code') || '';
+    if (!c) {
+      var cb = card.querySelector('button.code');
+      c = cb ? (cb.textContent || '') : '';
+    }
+    if (!c) {
+      var al = (t.closest('[aria-label]') || card).getAttribute('aria-label') || '';
+      var m = al.match(/[A-Za-z]{2,}-[0-9]+/);
+      if (m) c = m[0];
+    }
+    return String(c).trim().toUpperCase();
+  }
+
+  function itemFromCard(card, code) {
+    var img = card.querySelector('.cover-btn img, .cover img');
+    var titleBtn = card.querySelector('.title-btn');
+    var sub = card.querySelector('a[aria-label*="中文字幕"]');
+    var linkBtn = card.querySelector('button[title^="magnet:"], button[title^="ed2k:"]');
+    var jdb = card.querySelector('a[title="在 javdb 打开详情页"]');
+    return {
+      code: code,
+      title: titleBtn ? (titleBtn.textContent || '').trim() : '',
+      cover: img ? img.getAttribute('src') : '',
+      subtitle: sub ? sub.getAttribute('href') : '',
+      link: linkBtn ? linkBtn.getAttribute('title') : '',
+      url: jdb ? jdb.getAttribute('href') : ''
+    };
+  }
+
   function hookMainCards() {
     document.addEventListener('click', function (e) {
       var t = e.target;
@@ -444,17 +474,13 @@
       var isEntry = !!t.closest('.cover-btn, .title-btn');
       // 其余按钮/链接/操作区保持原行为（复制番号、演员、字幕、评论数、反馈等）
       if (!isEntry && t.closest('button, a, input, select, textarea, .actions')) return;
-      var code = card.getAttribute('data-code');
-      if (!code) {
-        var cb = card.querySelector('button.code');
-        code = cb ? (cb.textContent || '').trim().toUpperCase() : '';
-      }
+      var code = codeFromCard(card, t);
       if (!code) return;
       e.preventDefault();
       e.stopPropagation();
       loadData(function () {
-        var it = DATA.__byCode[code];
-        if (it) openDetail(it);
+        var it = DATA.__byCode[code] || itemFromCard(card, code);
+        try { openDetail(it); } catch (err) { console.error('xdp openDetail error', err); }
       });
     }, true);
   }
