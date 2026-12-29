@@ -33,7 +33,7 @@
     WAITERS.push(cb);
     if (LOADING) return;
     LOADING = true;
-    fetch('data/movies.json?t=' + Date.now(), { cache: 'no-store' })
+    fetch('/data/movies.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         DATA = d;
@@ -56,7 +56,7 @@
       '<div class="ti">' + esc(title(it)) + '</div>' +
       '<div class="sub"><span>' + esc((it.actors || [])[0] || '') + '</span><span>★ ' +
       num(it.score || it.rawScore) + '</span></div></div>';
-    c.addEventListener('click', function () { openDetail(it); });
+    c.addEventListener('click', function () { gotoDetail(it); });
     return c;
   }
 
@@ -287,6 +287,41 @@
     z.classList.add('on');
   }
 
+  /* ---------- 详情 URL 路由：/movie/CODE ---------- */
+  function detailPath(code) {
+    return '/movie/' + encodeURIComponent(String(code || '').trim().toUpperCase());
+  }
+  function routeCode() {
+    var m = location.pathname.match(/^\/movie\/([^/]+)\/?$/);
+    return m ? decodeURIComponent(m[1]).trim().toUpperCase() : '';
+  }
+  function closeDetail() {
+    var d = $('#xdp-detail');
+    if (d) d.classList.remove('on');
+    if (routeCode()) {
+      var back = location.pathname.replace(/^\/movie\/[^/]+\/?/, '') || '/';
+      history.pushState({ xdpDetail: 0 }, '', back + location.search + location.hash);
+    }
+  }
+  function gotoDetail(it) {
+    var code = it && it.code ? String(it.code).trim().toUpperCase() : '';
+    if (code && routeCode() !== code) {
+      history.pushState({ xdpDetail: code }, '', detailPath(code) + location.search);
+    }
+    openDetail(it);
+  }
+  function syncRoute() {
+    var code = routeCode();
+    if (code) {
+      loadData(function () {
+        openDetail(DATA.__byCode[code] || { code: code });
+      });
+    } else {
+      var d = $('#xdp-detail');
+      if (d) d.classList.remove('on');
+    }
+  }
+
   /* ---------- 详情弹窗 ---------- */
   function ensureDetail() {
     if ($('#xdp-detail')) return;
@@ -296,8 +331,8 @@
       '<button class="xdp-close" id="xdp-dclose" title="关闭">✕</button></div>' +
       '<div id="xdp-dbody"></div></div>';
     document.body.appendChild(d);
-    d.addEventListener('click', function (e) { if (e.target === d) d.classList.remove('on'); });
-    $('#xdp-dclose', d).addEventListener('click', function () { d.classList.remove('on'); });
+    d.addEventListener('click', function (e) { if (e.target === d) closeDetail(); });
+    $('#xdp-dclose', d).addEventListener('click', closeDetail);
   }
 
   function openDetail(it) {
@@ -374,7 +409,7 @@
         if (!$('#xdp-detail').classList.contains('on')) return;
         if (e.key === 'ArrowLeft') setIdx(idx - 1);
         if (e.key === 'ArrowRight') setIdx(idx + 1);
-        if (e.key === 'Escape') $('#xdp-detail').classList.remove('on');
+        if (e.key === 'Escape') closeDetail();
       });
 
       // 演员
@@ -392,7 +427,7 @@
       }
       if ($('#xdp-more')) {
         $('#xdp-more').onclick = function () {
-          $('#xdp-detail').classList.remove('on');
+          closeDetail();
           openPanel(); state.tab = 'rank'; renderPanel();
         };
       }
@@ -480,7 +515,7 @@
       e.stopPropagation();
       loadData(function () {
         var it = DATA.__byCode[code] || itemFromCard(card, code);
-        try { openDetail(it); } catch (err) { console.error('xdp openDetail error', err); }
+        try { gotoDetail(it); } catch (err) { console.error('xdp openDetail error', err); }
       });
     }, true);
   }
@@ -488,6 +523,8 @@
   function boot() {
     addButton();
     hookMainCards();
+    syncRoute();
+    window.addEventListener('popstate', syncRoute);
     new MutationObserver(function () { addButton(); })
       .observe(document.body, { childList: true, subtree: true });
   }
